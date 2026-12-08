@@ -34,6 +34,7 @@ import { trackMetaCommerceEvent, trackMetaPurchaseOnce, readMetaCookie, getMetaP
 import CheckoutFreeDeliverySlider from "../components/CheckoutFreeDeliverySlider";
 import signInAsGuest from "../helpers/signInAsGuest";
 import ActionFeedbackModal from "../components/ActionFeedbackModal";
+import { deliveryDiscountMessage, DiscountDeliveryFee } from "../common/deliveryDiscount";
 
 const PROCESSING_FEE = 0;
 
@@ -42,6 +43,11 @@ const getConfiguredNumber = (value, fallback) => {
 
   const parsedValue = Number(value);
   return Number.isFinite(parsedValue) ? parsedValue : fallback;
+};
+
+const getStandardDeliveryFee = (district) => {
+  if (!district) return 0;
+  return district === "Narayanganj" || district === "Dhaka" ? 80 : 130;
 };
 
 const CheckoutPage = () => {
@@ -173,11 +179,18 @@ const merchandisePayable = Math.max(0, baseTotal - discount);
 const isCampaignDeliveryFree = campaignEnabled && Boolean(formData.district);
 const hasFreeStandardDelivery = hasFreeDeliveryProduct || isCampaignDeliveryFree;
 
+// const districtCharge = useCallback((district) => {
+//   if (hasFreeStandardDelivery) return 0;
+//   if (district === "Narayanganj") return 80;
+//   if (district === "Dhaka") return 80;
+//   return district ? 130 : 0;
+// }, [hasFreeStandardDelivery]);
 const districtCharge = useCallback((district) => {
   if (hasFreeStandardDelivery) return 0;
-  if (district === "Narayanganj") return 80;
-  if (district === "Dhaka") return 80;
-  return district ? 130 : 0;
+
+  return Math.round(
+    getStandardDeliveryFee(district) * (100 - DiscountDeliveryFee) / 100,
+  );
 }, [hasFreeStandardDelivery]);
 
   const isPremiumUser = user?.role === "PREMIUM";
@@ -657,6 +670,12 @@ const districtCharge = useCallback((district) => {
         />
         {errors.address && <div className="error">{errors.address}</div>}
 
+
+        {/* delivary note */}
+        {deliveryDiscountMessage && (
+          <p className="delivery-discount-note">{deliveryDiscountMessage}</p>
+        )}
+
         {/* Delivery Options */}
         {formData.district && (
           <div className="option-card">
@@ -707,12 +726,14 @@ const districtCharge = useCallback((district) => {
                   <div className={`dot ${deliveryOption === "NAR70" ? "dot-on" : ""}`} />
                 </div>
                 <div className="opt-mid">
-                  <div className="opt-title">{hasFreeStandardDelivery ? "Free Delivery" : "Standard Delivery"}</div>
+                  <div className="opt-title">{hasFreeStandardDelivery ? "Free Delivery"
+                   : DiscountDeliveryFee > 0 ? `Standard Delivery ${DiscountDeliveryFee}OFF`
+                   : "Standard Delivery"}</div>
                   <div className="opt-sub">Handed over to courier within 24 hours</div>
                   {/* <div className="opt-sub">ঢাকায় ২+ পণ্যে ফ্রি ডেলিভারি <br />
 ঢাকার বাইরে ৩+ পণ্যে ফ্রি ডেলিভারি</div> */}
                 </div>
-                <div className="opt-price">{hasFreeStandardDelivery  ? "Free" : "৳80"}</div>
+                <div className="opt-price">  {hasFreeStandardDelivery ? "Free" : `৳${districtCharge(formData.district)}`}</div>
               </div>
             )}
 
@@ -751,7 +772,9 @@ const districtCharge = useCallback((district) => {
                   <div className={`dot ${deliveryOption === "STD" ? "dot-on" : ""}`} />
                 </div>
                 <div className="opt-mid">
-                  <div className="opt-title">{hasFreeStandardDelivery  ? "Free Delivery" : "Standard Delivery"}</div>
+                  <div className="opt-title">{hasFreeStandardDelivery  ? "Free Delivery"
+                   : DiscountDeliveryFee > 0 ? `Standard Delivery ${DiscountDeliveryFee}%OFF`
+                   : "Standard Delivery"}</div>
                   <div className="opt-sub">Handed over to courier within 24 hours</div>
                 </div>
                 <div className="opt-price">{hasFreeStandardDelivery  ? "Free" : `৳${districtCharge("Dhaka")}`}</div>
@@ -772,7 +795,9 @@ const districtCharge = useCallback((district) => {
                   <div className={`dot ${deliveryOption === "STD" ? "dot-on" : ""}`} />
                 </div>
                 <div className="opt-mid">
-                  <div className="opt-title">{hasFreeStandardDelivery  ? "Free Delivery" : "Standard Delivery"}</div>
+                  <div className="opt-title">{hasFreeStandardDelivery  ? "Free Delivery"
+                  : DiscountDeliveryFee > 0 ? `Standard Delivery ${DiscountDeliveryFee}%OFF` 
+                  : "Standard Delivery"}</div>
                   <div className="opt-sub">Handed over to courier within 24 hours</div>
                   {/* <div className="opt-sub">ঢাকায় ২+ পণ্যে ফ্রি ডেলিভারি <br />
 ঢাকার বাইরে ৩+ পণ্যে ফ্রি ডেলিভারি</div> */}
@@ -863,10 +888,20 @@ const districtCharge = useCallback((district) => {
                 : "Standard"}
               )
             </div>
-            <div className="sum-amount">
+            {/* <div className="sum-amount">
               {(!isCampaignDeliveryFree || deliveryCharge !== 0) && (
                 <span className="old-price">৳150</span>
               )}{" "}
+              {hasFreeDeliveryProduct ? "FREE" : deliveryLabelValue}
+            </div> */}
+            <div className="sum-amount">
+              {DiscountDeliveryFee > 0 &&
+                deliveryOption !== "EXPRESS" &&
+                deliveryCharge > 0 && (
+                  <span className="old-price">
+                    ৳{getStandardDeliveryFee(formData.district)}
+                  </span>
+                )}{" "}
               {hasFreeDeliveryProduct ? "FREE" : deliveryLabelValue}
             </div>
           </div>

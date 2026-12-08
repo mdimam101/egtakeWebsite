@@ -363,3 +363,12 @@
   .checkout-page{ padding: 10px 10px 110px; }
   .checkout-items-scroll > *{ min-width: 230px; }
 }
+
+.delivery-discount-note {
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: #166534;
+  background: #dcfce7;
+  font-weight: 700;
+}

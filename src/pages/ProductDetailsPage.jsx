@@ -53,6 +53,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { setTrendingProductList } from "../store/trendingProductSlice";
 import { normalizeProductCards, orderTrendingProducts } from "../helpers/homeProductCards";
 import { FaFacebookMessenger } from "react-icons/fa6";
+import { deliveryDiscountMessage } from "../common/deliveryDiscount";
 
 
 /* =========================
@@ -821,24 +822,25 @@ trackMetaCommerceEvent("ViewContent", {
      showToast: false,
     });
     if (added) {
-      const nextCartCount = cartCountProduct + 1;
-      const qualifiesForDhakaFreeDelivery = nextCartCount >= 2;
-      const qualifiesForBDFreeDelivery = nextCartCount >= 3;
+      // const nextCartCount = cartCountProduct + 1;
+      // const qualifiesForDhakaFreeDelivery = nextCartCount >= 2;
+      // const qualifiesForBDFreeDelivery = nextCartCount >= 3;
 
       await fetchUserAddToCart();
       setCartModal({
         isOpen: true,
         title: "Add to cart",
         message: "পণ্যটি সফলভাবে কার্টে যোগ হয়েছে।",
-        highlightMessage: qualifiesForBDFreeDelivery
-          ? `🎉 অভিনন্দন! এখন সারা বাংলাদেশে ফ্রি হোম ডেলিভারি পাবেন।
-      অফারটি সীমিত সময়ের জন্য—মিস করবেন না!`
-          : qualifiesForDhakaFreeDelivery
-            ? `🎉 অভিনন্দন! ঢাকায় ফ্রি ডেলিভারি পাবেন।
-      ঢাকার বাইরে ফ্রি ডেলিভারি পেতে আরও ১টি পণ্য যোগ করুন।`
-            : `ঢাকার ভিতরে ২টি বা তার বেশি পণ্য অর্ডার করলে ফ্রি ডেলিভারি।
+        highlightMessage:deliveryDiscountMessage,
+      //   highlightMessage: qualifiesForBDFreeDelivery
+      //     ? `🎉 অভিনন্দন! এখন সারা বাংলাদেশে ফ্রি হোম ডেলিভারি পাবেন।
+      // অফারটি সীমিত সময়ের জন্য—মিস করবেন না!`
+      //     : qualifiesForDhakaFreeDelivery
+      //       ? `🎉 অভিনন্দন! ঢাকায় ফ্রি ডেলিভারি পাবেন।
+      // ঢাকার বাইরে ফ্রি ডেলিভারি পেতে আরও ১টি পণ্য যোগ করুন।`
+      //       : `ঢাকার ভিতরে ২টি বা তার বেশি পণ্য অর্ডার করলে ফ্রি ডেলিভারি।
 
-      ঢাকার বাইরে ৩টি বা তার বেশি পণ্য অর্ডার করলে ফ্রি ডেলিভারি।`,
+      // ঢাকার বাইরে ৩টি বা তার বেশি পণ্য অর্ডার করলে ফ্রি ডেলিভারি।`,
 
         tone: "success",
         showCartLink: true,
@@ -1953,7 +1955,7 @@ const handleOrderNow = () => {
         isOpen={cartModal.isOpen}
         title={cartModal.title}
         message={cartModal.message}
-        // highlightMessage={cartModal.highlightMessage}
+        highlightMessage={cartModal.highlightMessage}
         tone={cartModal.tone}
         showCartLink={cartModal.showCartLink}
         onClose={() =>
