@@ -85,6 +85,75 @@ const getOrderUserId = (order) => {
   return null;
 };
 
+const getOrderHistoryUserId = ({ userId }) => {
+  const id = userId?._id ?? userId;
+  const value = id?.$oid ?? id;
+  return typeof value === "string" ? value.trim() : "";
+};
+
+const getOrderHistoryPhone = (order) => {
+  const phone = String(order.shippingDetails?.phone ?? "")
+    .replace(/\D/g, "")
+    .replace(/^(?:00)?88(?=01\d{9}$)/, "");
+
+  return /^01\d{9}$/.test(phone) ? phone : "";
+};
+
+const getPreviousOrderCounts = (orders) => {
+  const chronologicalOrders = orders
+    .map((order) => ({
+      order,
+      userId: getOrderHistoryUserId(order),
+      phone: getOrderHistoryPhone(order),
+      isDelivered: String(order.status).trim() === "Delivered",
+      createdAt: Date.parse(order.createdAt?.$date ?? order.createdAt),
+    }))
+    .filter(
+      ({ userId, phone, createdAt }) =>
+        (userId || phone) && Number.isFinite(createdAt),
+    )
+    .sort((a, b) => a.createdAt - b.createdAt);
+
+  const countByUser = new Map();
+  const countByPhone = new Map();
+  const countByUserAndPhone = new Map();
+  const countByOrder = new Map();
+  let previousIndex = 0;
+
+  for (const { order, userId, phone, createdAt } of chronologicalOrders) {
+    while (chronologicalOrders[previousIndex].createdAt < createdAt) {
+      const { userId: previousUserId, phone: previousPhone, isDelivered } =
+        chronologicalOrders[previousIndex];
+      previousIndex += 1;
+
+      if (!isDelivered) continue;
+
+      if (previousUserId) {
+        countByUser.set(previousUserId, (countByUser.get(previousUserId) ?? 0) + 1);
+      }
+      if (previousPhone) {
+        countByPhone.set(previousPhone, (countByPhone.get(previousPhone) ?? 0) + 1);
+      }
+      if (previousUserId && previousPhone) {
+        const pair = `${previousUserId}:${previousPhone}`;
+        countByUserAndPhone.set(pair, (countByUserAndPhone.get(pair) ?? 0) + 1);
+      }
+    }
+
+    const userCount = countByUser.get(userId) ?? 0;
+    const phoneCount = countByPhone.get(phone) ?? 0;
+    const matchingBoth = countByUserAndPhone.get(`${userId}:${phone}`) ?? 0;
+
+    countByOrder.set(order._id, userCount + phoneCount - matchingBoth);
+  }
+
+  return countByOrder;
+};
+const PreviousOrders = ({ count }) => (
+  <div className="cell-sub">Previous orders: {count ?? "—"}</div>
+);
+
+
 const getMembershipBadge = (order) => {
   const orderUser = getOrderUser(order);
   const role = orderUser?.role || (getOrderUserId(order) ? "GENERAL" : "GUEST");
@@ -157,6 +226,29 @@ const fetchAdminUserById = async (userId, signal) => {
   }
   
   return result.data;
+};
+
+const getOrderCreatedAt = (order) =>
+  Date.parse(order.createdAt?.$date ?? order.createdAt);
+
+const orderTimeFormatter = new Intl.DateTimeFormat("en-BD", {
+  timeZone: "Asia/Dhaka",
+  dateStyle: "medium",
+  timeStyle: "short",
+  hour12: true,
+});
+
+const OrderTime = ({ order }) => {
+  const createdAt = getOrderCreatedAt(order);
+  if (!Number.isFinite(createdAt)) return "—";
+
+  const date = new Date(createdAt);
+
+  return (
+    <time dateTime={date.toISOString()}>
+      {orderTimeFormatter.format(date)}
+    </time>
+  );
 };
 
 
@@ -561,6 +653,11 @@ const OrderList = () => {
     }
   };
 
+const previousOrderCounts = useMemo(
+  () => getPreviousOrderCounts(orders),
+  [orders],
+);
+
 
   const filteredOrders = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -830,15 +927,22 @@ const renderItems = (orderId, items = []) => {
                     <p className="kpi-value">{getOrderSource(order)}</p>
                   </div>
                   <div className="kpi">
-                    <p className="kpi-label">Order ID</p>
-                    <p className="kpi-value kpi-id">
-                      {String(order._id).slice(-8)}
-                    </p>
-                  </div>
+                      <p className="kpi-label">Order ID</p>
+                      <p className="kpi-value kpi-id">
+                        {String(order._id).slice(-8)}
+                      </p>
+                    <PreviousOrders count={previousOrderCounts.get(order._id)} />
+                    </div>
                     <div className="kpi">
                     <p className="kpi-label">Member</p>
                     <div className="kpi-value">{getMembershipBadge(order)}</div>
                   </div>
+                  <div className="kpi">
+                  <p className="kpi-label">Order time (BD)</p>
+                  <p className="kpi-value">
+                    <OrderTime order={order} />
+                  </p>
+                </div>
                 </div>
 
                 <button
